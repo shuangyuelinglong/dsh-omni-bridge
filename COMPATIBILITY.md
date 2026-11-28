@@ -49,7 +49,7 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.6.0`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发实测通过；运行中消息 steer 插入实测通过 |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.7.0`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media`/`diag-ask` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发实测通过；运行中消息 steer 插入实测通过；答题/审批桥已实现（smoke 覆盖回退路径） |
 
 ## 环境
 
@@ -81,7 +81,7 @@
 
 ## 桌面版（Electron，0.2.2-rc.5）安装实测
 
-- 通过插件管理后端安装本地 bundle `0.6.0`：`application=applied`（HMR 生效，无需重启），
+- 通过插件管理后端安装本地 bundle `0.7.0`：`application=applied`（HMR 生效，无需重启），
   profile `package.json` 增加 `dsh-omni-bridge` 依赖与 `dsh.profile.bundles` 条目。
 - `GET /omni-bridge/diag` 返回部署默认模型路由
   `{"provider":"deepseek-account","model":"deepseek-flash","reasoningEffort":"max"}`，
@@ -102,4 +102,8 @@
   空闲时走 `agent.followup()`；`diag.deliveries` 暴露两类投递计数。实测：先投递一条
   20 秒长任务（followup +1），7 秒后再投一条 → `deliveries` 变为
   `{followup:3, steer:1}`，确认第二条以 steering 插入当前轮。
+- **答题/审批桥（0.7.0）**：`user-questions/request` 与 `approval/request` waterfall
+  在桥接会话上把问题/审批发到微信，并把下一条入站文本作为答案（数字/文字、同意/拒绝，
+  5 分钟超时回退 `next()`）。`diag.qa` 暴露 `pending`/`last`，`diag-ask` 可发测试选择题；
+  smoke 覆盖了非桥接会话与无接收人时回退 `next()` 的路径。真实手机作答待用户回一条消息后验证。
 - 微信端到端的人工复测仍以用户手机发消息为准；自动验证覆盖到宿主 compose/apply 与工具清单。

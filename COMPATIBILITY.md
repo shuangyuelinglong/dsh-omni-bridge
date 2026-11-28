@@ -49,7 +49,7 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.5.1`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发实测通过 |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.6.0`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发实测通过；运行中消息 steer 插入实测通过 |
 
 ## 环境
 
@@ -81,7 +81,7 @@
 
 ## 桌面版（Electron，0.2.2-rc.5）安装实测
 
-- 通过插件管理后端安装本地 bundle `0.5.1`：`application=applied`（HMR 生效，无需重启），
+- 通过插件管理后端安装本地 bundle `0.6.0`：`application=applied`（HMR 生效，无需重启），
   profile `package.json` 增加 `dsh-omni-bridge` 依赖与 `dsh.profile.bundles` 条目。
 - `GET /omni-bridge/diag` 返回部署默认模型路由
   `{"provider":"deepseek-account","model":"deepseek-flash","reasoningEffort":"max"}`，
@@ -98,4 +98,8 @@
 - **入站前缀（0.5.1）**：账号主人的消息前缀为 `[微信]`，其他被放行发送者为
   `[微信|xxxxxx]`；实测新消息以 `[微信|diag] prefix-check` 入库（非主人分支），
   主人分支由下一轮真实微信消息验证。
+- **运行中插入（0.6.0）**：`agent.status === 'running'` 时入站消息走 `agent.steer()`，
+  空闲时走 `agent.followup()`；`diag.deliveries` 暴露两类投递计数。实测：先投递一条
+  20 秒长任务（followup +1），7 秒后再投一条 → `deliveries` 变为
+  `{followup:3, steer:1}`，确认第二条以 steering 插入当前轮。
 - 微信端到端的人工复测仍以用户手机发消息为准；自动验证覆盖到宿主 compose/apply 与工具清单。

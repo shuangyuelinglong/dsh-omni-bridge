@@ -141,6 +141,16 @@ host 日志关键字：
 
 排查时可用 `POST /omni-bridge/diag-prompt {"channel":"weixin"}` 查看当前工具清单和系统提示是否含桥接段。
 
+### 图片与文件（微信方向）
+
+DSH 里的图片/文件是附件对象，不会自动变成 IM 文本；本 fork 实现了微信 iLink 的媒体链路（`getuploadurl` → AES-128-ECB 加密 → CDN 上传 → `sendmessage` 的 image/file item）：
+
+- **Agent → 用户**：把文件或图片复制到 `$DSH_HOME/omni-bridge-outbox/`，插件每 3 秒扫描一次并发到最近一次对话；图片扩展名按图片消息发送，其它按文件消息发送；发完移到 `sent/`，失败留在原处重试（系统提示里已告知 agent 这个目录）。
+- **截图自动回传**：桌面控制工具（`mcp__windows__Screenshot` / `Snapshot`）产生的截图会被插件自动发回微信（≤20MB）。
+- **用户 → Agent**：微信里发来的图片/文件会下载并解密到 `$DSH_HOME/omni-bridge-inbox/`，消息正文带本地路径，agent 可用 `read_image`/文件工具继续处理。
+- 限制：单文件 ≤20MB；微信对每个「用户入站窗口」大约只放行 10 条出站消息（超出静默失败，用户再发一条消息即可重置窗口）；出站媒体同样需要该对话的 `context_token`（插件在入站时记录并回带）。
+- 手动验证接口：`POST /omni-bridge/diag-media {"path":"D:\\some\\file.png"}`（需要最近有微信入站消息，否则没有接收人）。
+
 ### 诊断接口（本地 loopback）
 
 - `GET /omni-bridge/diag`：返回桥接会话实际使用的模型路由（`route`）、运行时（`runtime.cwd`/`annotate`）、各通道桥接会话是否已创建（`live`）、会话 preset（`agentPreset`）、最近被白名单拒绝的发送者 ID（`lastUnauthorized`）、已中继回复数（`relayCount`）。
@@ -179,6 +189,7 @@ host 日志关键字：
 - **需要重启**：bundle 行在启动时组合；安装/升级后必须重启 DSH。
 - **端到端未验证（自动）**：install/start 验证不包含真实微信/QQ/飞书凭据下的收发（需要外部账号与服务）；但本 fork 已在真实桌面 profile 上验证过模型路由、preset 挂载与微信扫码登录。
 - **回复逐条转发**：一个 Turn 里每个带文本的 assistant 消息都会单独发一条 IM 消息（过程汇报 + 最终结果），长任务会产生多条消息。
+- **媒体大小/配额**：图片/文件单条 ≤20MB；微信每个入站窗口约 10 条出站消息，超出会被服务端静默丢弃，需要用户再发消息重置窗口。
 - **工作目录固定在会话创建时**：`runtime.cwd` 只影响新建会话；已有 `omni-bridge-<channel>` 会话继续使用创建时记录的 cwd。
 - 飞书被动回复有时效（收到消息后需在平台限定时间内回复）。
 - 飞书/QQ 长连接是独立子进程，异常退出后需在设置页点「重启网关」（或重启 DSH）。

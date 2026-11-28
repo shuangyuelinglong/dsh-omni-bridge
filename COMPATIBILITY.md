@@ -49,7 +49,7 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.5`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面） |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.5.0`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面） |
 
 ## 环境
 
@@ -81,7 +81,7 @@
 
 ## 桌面版（Electron，0.2.2-rc.5）安装实测
 
-- 通过插件管理后端安装本地 bundle `0.4.5`：`application=applied`（HMR 生效，无需重启），
+- 通过插件管理后端安装本地 bundle `0.5.0`：`application=applied`（HMR 生效，无需重启），
   profile `package.json` 增加 `dsh-omni-bridge` 依赖与 `dsh.profile.bundles` 条目。
 - `GET /omni-bridge/diag` 返回部署默认模型路由
   `{"provider":"deepseek-account","model":"deepseek-flash","reasoningEffort":"max"}`，
@@ -91,4 +91,8 @@
 - **全套能力验证**：`POST /omni-bridge/diag-prompt {"channel":"weixin"}` 显示
   `hasBridgePrompt=true`、`toolCount=61`（preset 工具 + MCP 桌面控制/Blender + `ops_*`），
   相比未挂 preset 时的 30 个 root 级工具显著补全；会话系统提示词 11898 字符。
+- **媒体链路（0.5.0）**：`getuploadurl → AES-128-ECB(PKCS7) → CDN upload →
+  sendmessage(image_item/file_item)` 与入站 CDN 下载解密已实现；`diag` 暴露
+  `media.imagesSent/filesSent/lastError`、outbox/inbox 路径；`POST /omni-bridge/diag-media`
+  可发送本地文件做端到端验证。真实微信收发以用户手机上的实际接收为准。
 - 微信端到端的人工复测仍以用户手机发消息为准；自动验证覆盖到宿主 compose/apply 与工具清单。

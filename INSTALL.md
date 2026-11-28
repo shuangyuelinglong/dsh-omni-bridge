@@ -9,30 +9,29 @@
 - Node.js **>= 24.9**
 - 通道凭据：微信需要 ClawBot/iLink 灰度资格；QQ 需要 QQ 开放平台机器人；飞书需要自建应用
 
-## 安装（三选一）
+## 安装（四选一，前两种已由作者实测）
 
-**方式一：tgz 安装包（推荐分发）**
+**方式一：从 GitHub Release 安装（推荐，最稳）**
 
 ```bash
-dsh plugin --profile <profile> add -w ./dsh-omni-bridge-<版本>.tgz
+dsh plugin --profile <profile> add -w https://github.com/shuangyuelinglong/dsh-omni-bridge/releases/download/v0.9.4/dsh-omni-bridge-0.9.4.tar.gz
 ```
 
-桌面版用户也可以：设置 → 插件 → 安装本地包 → 选 tgz。安装完成后**重启 DSH**（bundle 在启动时组合）。
+**方式二：从 git 源安装（跟随 main，可随时 `dsh plugin --profile <profile> update`）**
+
+```bash
+dsh plugin --profile <profile> add -w github:shuangyuelinglong/dsh-omni-bridge
+```
+
+**方式三：tgz / tar.gz 安装包（离线分发）**
+
+```bash
+dsh plugin --profile <profile> add -w ./dsh-omni-bridge-<版本>.tar.gz
+```
+
+桌面版用户也可以：设置 → 插件 → 安装本地包 → 选文件。以上任意方式装完后**重启 DSH**（bundle 在启动时组合）。
 
 > `-w` 是因为 profile 的 pnpm-workspace 里有 `packages: [.]`；桌面版的插件管理器会自动处理，无需手动加。
-
-**方式二：本地目录/源码**
-
-```bash
-dsh plugin --profile <profile> add -w /path/to/dsh-omni-bridge
-```
-
-**方式三：GitHub / npm（自己发布后）**
-
-```bash
-dsh plugin --profile <profile> add -w github:<your-name>/dsh-omni-bridge
-# 或发布到 npm 后：dsh plugin --profile <profile> add -w dsh-omni-bridge@<版本>
-```
 
 飞书通道需要另外安装官方 SDK（微信/QQ 不需要）：
 

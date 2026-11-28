@@ -49,7 +49,7 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.9.3`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media`/`diag-ask`/`diag-command` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发；steer 插入；答题/审批桥；通道绑定与 /list（仅主对话，8 工作区分组）/list here/bind/unbind/status 实测通过 |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.9.4`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media`/`diag-ask`/`diag-command` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发；steer 插入；答题/审批桥；通道绑定与 /list 实测通过（排除子代理与归档后：6 工作区 23 会话） |
 
 ## 环境
 

@@ -1,67 +1,75 @@
 # 兼容性与一次性 Profile 验证（Compatibility & Disposable-Profile Evidence）
 
-> 本文件记录 `dsh-omni-bridge` 对官方 DeepSeek Harness（`@deepseek-ai/dsh`）发行版的
-> 逐版本兼容性声明，以及每次声明对应的**一次性 Profile 安装/启动/卸载证据**。
-> 本文档与 `package.json` 中 `dsh.compatibility.dshReleases` 保持同一事实来源；
-> 仓库任何版本号变化都必须同步更新两处并重新运行下方验证。
->
-> 验证日志（非仓库提交物）完整记录了每个发行版的 `dsh --version` 输出、`plugin add` /
-> `plugin remove` 退出码与宿主启动 banner，见工作区 `.smoke/verification-log.md`。
+> 本文件记录 **本 fork**（面向 DeepSeek Harness 0.2.2-rc.5 的适配版）的兼容性声明，以及
+> 对应的**一次性 DSH_HOME + 独立 Profile** 安装/启动证据。
+> 上游仓库只声明 `>=0.1.0-rc.8 <0.2.0`；0.2.x 的破坏性变更见 README「与上游的差异」。
 
 ## 版本范围
 
-- **DSH 范围**：`>=0.1.0-rc.8 <0.2.0`（见 `package.json` 的 `dsh.compatibility.dsh`）。
-  插件只使用 DSH/Cordis 的通用服务（`webServer`、`agents`、`sessionPersistence`、
-  `subprocess`、`timer`、`sandboxPolicy`），这些服务在 0.1.0-rc.8 至 0.1.2-rc.1
-  的公开发行版中签名保持不变。
-- **Node.js 范围**：`>=22.13.0`（与 DSH 官方插件 `build-dsh-plugin` 一致的最低要求）。
+- **DSH 范围**：`>=0.2.2-rc.5`（`package.json` 的 `engines.dsh`；0.2.1-alpha.3 起兼容性检查以
+  `engines.dsh` 为准，缺失时才回退 `@deepseek-ai/dsh*` peerDependencies，且不再读取
+  `dsh.compatibility` 字段）。
+- **Node.js 范围**：`>=24.9.0`（DSH 0.2.1-rc.2 起要求 Node 24.9+，不再支持 Node 22）。
+- **验证目标版本**：`0.2.2-rc.5`（npm 官方 CLI 包 `@deepseek-ai/dsh@0.2.2-rc.5`）。
+- **不兼容 0.1.x**：本 fork 使用 `sessionPersistence.stat` + `session/event`，二者属于 0.2.x 接口。
 
 ## 一次性 Profile 验证方法
 
-每次验证都在**全新的一次性 `DSH_HOME` 与独立 Profile** 中进行：
+验证在隔离目录中进行，**不触碰**用户 `~/.dsh`、桌面版 profile 与任何真实账号：
 
-1. 以目标发行版新建空目录并 `pnpm add @deepseek-ai/dsh@<version>`（本地缓存已就绪时
-   不访问第三方网络）；pnpm 首次下载 `@deepseek-ai/dsh` 属于官方 npm Registry 正常读取。
-2. `dsh plugin --profile <p> add <repo 路径>` —— 用 pnpm 把本插件安装进该 Profile。
-3. `dsh --profile <p> headless "say ok"` —— 启动 DSH 并加载插件；宿主侧
-   `apply()` 完整执行（启动日志出现 `[bridge] Omni Bridge v27 Host 就绪`），
-   因无模型凭据/无实际聊天消息，agent 无回复属预期，不作为失败。
-4. `dsh plugin --profile <p> remove dsh-omni-bridge` —— 从 Profile 卸载并复核
-   `--dump-config` 不再包含 `# == dsh-omni-bridge` 层。
+1. 隔离目录安装官方 CLI：`npm i @deepseek-ai/dsh@0.2.2-rc.5`；另装 `pnpm@9`
+   （`dsh plugin` 会转发给 PATH 上的 pnpm）。
+2. 设置 `DSH_HOME=<隔离目录>/_testhome`，用 shipped web 模板初始化独立 profile：
+   `dsh --profile fork --from-default-profile web --dump-config`。
+3. 安装本包：`dsh plugin --profile fork add -w file:<本仓库路径>`
+   （profile 的 `pnpm-workspace.yaml` 含 `packages: [.]`，需 `-w`）。
+4. 组合检查：`dsh --profile fork --dump-config` 末尾出现
+   `# == dsh-omni-bridge` / `- id: dsh-omni-bridge`。
+5. 启动：`dsh --profile fork --no-open --port 14799`，日志出现
+   `[bridge] Omni Bridge host ready (DSH 0.2.x)` 与 `dsh web: <tokenized URL>`。
+6. 浏览器半区：抓取 `index.html` 的 `globalThis["__DSH_BOOT__"]`，包含条目
+   `{"id":"dsh-omni-bridge","inject":["@deepseek-ai/dsh-client-ui-settings"]}`；
+   请求其 combo bundle 返回 200（约 12 KiB，含 `settings.section` 与 `/omni-bridge/get-config`）。
+7. Host RPC：`GET /omni-bridge/get-config` 返回 200 JSON；`POST /omni-bridge/set-config`
+   写入 `$DSH_HOME/omni-bridge-config.json`（用户 `~/.dsh` 无同名文件产生）。
+8. 子进程网关：用假凭据启用 QQ 并 `POST /omni-bridge/qq-restart`，日志依次出现
+   `[bridge] QQ 网关子进程已启动`、`[bridge] QQ stderr: no-token:{"code":100007,...}`、
+   `[bridge] QQ 网关退出`——证明 0.2.x `subprocess.spawn` 的显式 stdio spec、行泵与 fetch 均生效。
+9. 客户端半区单测：在 vm 沙箱里用 stub `window.__ModuleLoader__`/`document`/`react` 执行
+   `lib/client.js`，插槽注册参数为 `{name:'settings.section', id:'omni-bridge', order:60,
+   label:()=>'远程桥接'}`，组件首渲染返回占位符且样式节点已挂载。
+10. 清理：删除一次性 `DSH_HOME` 目录即回滚；未在 profile 外写入状态。
 
-| DSH 发行版 | 状态 | install | start（宿主启动日志） | uninstall |
-| --- | --- | --- | --- | --- |
-| `0.1.0-rc.7` | compatible* | ✅ 一次性 Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ `plugin remove` 成功 |
-| `0.1.0-rc.8` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
-| `0.1.1-rc.1` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
-| `0.1.1-rc.2` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
-| `0.1.2-alpha.2` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
-| `0.1.2-alpha.3` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
-| `0.1.2-alpha.4` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
-| `0.1.2-alpha.5` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
-| `0.1.2-rc.1` | compatible | ✅ Profile `plugin add` 成功 | ✅ `[bridge] Omni Bridge v27 Host 就绪` | ✅ |
+## 结果
 
-`* 0.1.0-rc.7` 是 DSH 商店仍接受的历史别名（旧发布线），与 `rc.8` 之后的版本共用同一批
-服务签名，因此一并声明为 compatible；同样完成了一次性 Profile install/start/uninstall。
-
-- **install**: `dsh plugin --profile <p> add <repo>` 退出码 0，Profile 的
-  `cordis.patch.yml`/`pnpm-lock.yaml` 正常生成且 `--dump-config` 出现插件层。
-- **start**: `dsh --profile <p> headless "say ok"` 打印宿主就绪日志后因“无回复”超时
-  退出（退出码 1）属于预期——**插件 `apply()` 与宿主启动已完成**。
-- **uninstall**: `dsh plugin --profile <p> remove dsh-omni-bridge` 退出码 0，
-  `--dump-config` 中不再出现 `# == dsh-omni-bridge`。
-- **rollback**: 每次验证使用全新一次性 Profile，回滚等价于删除该一次性 Profile
-  （`dsh` 未在 Profile 外写入任何状态）。
+| DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.0` | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config | ✅ QQ 网关拉起/退出日志 |
 
 ## 环境
 
-- 验证机：Windows，Node.js ≥ 22（`node --version` 记录于验证日志），pnpm ≥ 9。
-- 运行日志（本机一次性生成，非仓库提交物）含每个发行版的 `dsh --version` 输出、
-  `plugin add`/`remove` 退出码与宿主启动 banner。
-- 未执行真实第三方消息收发（需要微信 ClawBot / QQ / 飞书凭据与外部服务），
-  因此安装/启动/卸载门为**一次性 Profile 级（partial）证据**，不是完整端到端运行验收。
+- Windows；Node.js `v24.14.1`；pnpm `9.15.9`；DSH CLI `0.2.2-rc.5`。
+- 验证日志（一次性生成，未提交）位于隔离测试目录的 `logs/`：
+  `npm-install.log`、`pnpm-install.log`、`plugin-add-liveworktree.log`、
+  `plugin-add-baseline.log`、`fork-web*.log`、`fork-index2.html` 等。
+
+## 未验证 / 已知限制
+
+- **真实第三方消息收发未验证**：需要微信 ClawBot 扫码、QQ 开放平台机器人、飞书自建应用的
+  真实凭据与外部网络服务；本表只证明 bundle 安装、宿主 apply、web 半区组合与本地 RPC。
+- **真实浏览器中的设置页渲染未验证**：需要浏览器控制；组合图、bundle 内容与客户端单测
+  已覆盖注册参数，但「设置页出现远程桥接卡片」的像素级结果仍需人工在 GUI 中确认。
+- 桌面版（Electron）宿主与 CLI 宿主共享同一套 0.2.2-rc.5 接口；本验证在 CLI 宿主完成。
+  桌面版下子进程使用 `process.execPath + ELECTRON_RUN_AS_NODE=1`，与 CLI 的 `node` 分支不同。
+
+## 上游基线对比
+
+上游 v0.3.0 在 0.2.2-rc.5 上**可以安装**（0.2.x 兼容检查只读 `engines.dsh`/peerDependencies，
+不读 `dsh.compatibility`，因此未被拒），但运行时不满足 0.2.x 接口
+（`sessionPersistence.readFrom` 不存在、`dsh.client.inject` 引用了运行时不存在的
+`@deepseek-ai/dsh-client-ui-slots`），因此需要本 fork 的适配。
 
 ## 维护约定
 
-修改插件代码后若引入新的 DSH 服务依赖或变更 Node 要求，必须按上述方法在受影响
-发行版上重跑验证并更新本表与 `package.json`；仅文档/客户端资源变化不影响本声明。
+修改插件代码后若引入新的 DSH 服务依赖或变更 Node 要求，应按上述方法在受影响的 DSH
+发行版上重跑验证，并同步更新本表与 `package.json` 的 `engines.dsh` / `dsh.compatibility`。

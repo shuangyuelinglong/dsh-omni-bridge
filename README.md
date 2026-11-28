@@ -1,10 +1,12 @@
-# dsh-omni-bridge
+# dsh-omni-bridge（DSH 0.2.x 适配 fork）
 
 Multi-channel message bridge for [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) (DSH): route **WeChat (ClawBot/iLink)**, **QQ**, and **Feishu (Lark)** chat messages to a DSH agent, and relay the agent's replies back to the sender.
 
 多通道桥接插件：把微信 ClawBot / QQ / 飞书的消息接入 DSH agent，并把回复回传给发消息的人。
-远程操控Agent。
- 
+远程操控 Agent。
+
+> **Fork 说明**：本仓库基于上游 [baisama-cloud/dsh-omni-bridge](https://github.com/baisama-cloud/dsh-omni-bridge) `main`（v0.3.0，MIT）源码，适配当前 **DeepSeek Harness 0.2.2-rc.5**。上游只声明支持 `>=0.1.0-rc.8 <0.2.0`；0.2.x 的 Host/Client 接口有破坏性变更，上游代码在 0.2.x 下会出现会话不创建、回复只回第一条、配置页不出现等问题。适配点见文末「与上游的差异」。
+
 ## Channels
 
 | 通道 | 收消息 | 发消息 | 凭据 |
@@ -15,73 +17,56 @@ Multi-channel message bridge for [DeepSeek Harness](https://github.com/deepseek-
 
 - 微信/QQ：**无默认 openid** —— 谁发消息就回谁；群内 @机器人 就回群里（被动消息）。
 - 飞书：群内默认需 @机器人 才回复（`requireMention`），私聊始终回复。
-- 每个通道一个独立 DSH 会话（`omni-bridge-<channel>`），回复去重用 `sessionPersistence.readFrom` 水位（持久化 seq），解决「只有第一条回复」的问题。
+- 每个通道一个独立 DSH 会话（`omni-bridge-<channel>`）。适配后回复取自 0.2.x 的 `session/event` 提交后事件流，不再轮询日志水位，因此不会出现「只有第一条回复」。
 
 ## 形式说明
 
-当前以 **DSH 持久化 bundle** 形式提供（host + client 打包进 profile，跨 DSH 重启生效）：
+以 **DSH 持久化 bundle** 形式提供（host + client 打进 profile，随 DSH 重启生效）：
 
-- `lib/index.js` —— host 半区：三个通道的收发 + 会话桥接 + 定时轮询，通过 `webServer` 路由对外提供 RPC（`/omni-bridge/*`）。
-- `lib/client.js` —— client 半区：设置页（微信/QQ/飞书三张卡片），通过 `fetch` 调用 host 路由。
-- `lib/feishu-ws.cjs` —— 飞书长连接子进程（由 host 用 `node` 拉起）。
+- `lib/index.js` —— host 半区：三通道收发 + 会话桥接 + 配置读写，经 `webServer` 暴露 `/omni-bridge/*` RPC。
+- `lib/client.js` —— client 半区：设置页「远程桥接」（微信/QQ/飞书三张卡片），`fetch` 调 host 路由。
+- `lib/qq-ws.cjs` / `lib/feishu-ws.cjs` —— QQ / 飞书长连接子进程（由 host 用本进程同一 Node 运行时拉起，逐行输出 JSON 事件）。
+- `cordis.patch.yml` —— bundle 层，把本包作为一行插入 profile。
 
-## 安装（bundle）
+## 安装（本地目录 / 离线可用）
 
-**方式一：从 npm 安装（推荐）**
+前提：DSH **0.2.2-rc.5**、Node.js **>= 24.9**。
 
-```bash
-# 在 profile（如 ~/.dsh/profiles/web）目录执行
-pnpm add dsh-omni-bridge
-```
-
-然后在 profile 的 `package.json` 的 `dsh.profile.bundles` 追加 `"dsh-omni-bridge"`，重启 DSH 生效。
-
-**方式二：本地 tgz 安装**
-
-1. `npm pack` 打包成 tgz（或直接用仓库目录）。
-2. 在 profile（如 `~/.dsh/profiles/web`）的 `package.json`：
-   - `dsh.profile.bundles` 追加 `"dsh-omni-bridge"`；
-   - `dependencies` 追加 `"dsh-omni-bridge": "file:<tgz 路径>"`。
-3. 在 profile 目录执行 `pnpm install`（会自动安装 `@larksuiteoapi/node-sdk` 依赖）。
-4. 重启 DSH（bundle 层在启动时组合，需重启生效）。
-
-**方式三：从 DSH 商城 / GitHub 安装**
+**方式一：CLI 安装（推荐）**
 
 ```bash
-# 在任意一次性或正式 profile 上直接加仓库路径（等价于商城 GitHub 源安装）
-dsh plugin --profile <p> add https://github.com/baisama-cloud/dsh-omni-bridge
+# 在 profile 目录之外执行；profile 名按需替换（桌面版一般是 desktop）
+dsh plugin --profile desktop add file:D:/path/to/dsh-omni-bridge
 ```
+
+**方式二：手动加入 profile**
+
+1. 在 profile 目录（如 `~/.dsh/profiles/desktop`）执行：
+   ```bash
+   pnpm add file:D:/path/to/dsh-omni-bridge
+   ```
+   （会自动安装 `@larksuiteoapi/node-sdk` 依赖）
+2. 在 profile 的 `package.json` 的 `dsh.profile.bundles` 数组末尾追加 `"dsh-omni-bridge"`。
+3. 重启 DSH。bundle 层在启动时组合，**必须重启**才生效。
+
+**方式三：GUI 插件管理器**
+
+设置 → 插件 → 添加/安装，选择本地目录或 GitHub 源；安装目标必须是 `package.json` 的 `dsh.profile.bundles`（bundle 形式），装好后重启。
 
 ## 兼容性
 
-- **DSH 版本范围**：`>=0.1.0-rc.8 <0.2.0`（声明于 `package.json` 的 `dsh.compatibility.dsh`）。
-- **Node.js**：`>=22.13.0`。
-- **逐版本声明**：`package.json` 的 `dsh.compatibility.dshReleases` 对每个公开发行版给出
-  `compatible` 记录（`rc.7`/`rc.8` 为商店仍接受的历史别名，其余为完整 SemVer 键）。
-
-每个声明版本都配有**一次性 Profile 安装/启动/卸载证据**（install、start、uninstall），
-方法与逐版本结果见 [COMPATIBILITY.md](./COMPATIBILITY.md)。该类证据为一次性 Profile
-级（`partial`）：证明 bundle 能随对应 DSH 发行版安装、组合并完成宿主 `apply()` 启动；
-真实第三方消息收发需外部凭据与网络服务，不包含在该证据内。
-
-
-## 依赖
-
-飞书长连接依赖官方 SDK，由 bundle 的 `dependencies` 自动安装：
-
-```bash
-pnpm add @larksuiteoapi/node-sdk   # 或随 bundle 一起 pnpm install
-```
-
-`lib/feishu-ws.cjs` 通过 `require('@larksuiteoapi/node-sdk')` 加载 SDK，Node 从该脚本所在目录向上解析到 profile 的 `node_modules`。
+- **DSH 版本范围**：`>=0.2.2-rc.5`（`package.json` 的 `engines.dsh`，0.2.1-alpha.3 起以 `engines.dsh` 为准）。
+- **Node.js**：`>=24.9.0`（DSH 0.2.1-rc.2 起不再支持 Node 22）。
+- 已在 **0.2.2-rc.5** 上完成一次性 profile 的 install / start 验证，方法与证据见 [COMPATIBILITY.md](./COMPATIBILITY.md)。
+- 不声明兼容 0.1.x：本 fork 使用了 `sessionPersistence.stat`、`session/event` 等 0.2.x 才有的接口。
 
 ## 配置
 
-配置文件位于 `~/.dsh/omni-bridge-config.json`（写入时权限为 `0600`，目录 `0700`）：
+配置文件为 `$DSH_HOME/omni-bridge-config.json`（`DSH_HOME` 未设置时即 `~/.dsh/omni-bridge-config.json`；POSIX 上目录 0700、文件 0600，Windows 上由用户目录 ACL 控制）：
 
 ```json
 {
-  "runtime": { "provider": "deepseek-official", "model": "deepseek-v4-flash" },
+  "runtime": { "provider": "", "model": "" },
   "channels": {
     "weixin": { "enabled": true, "botToken": "...", "defaultTarget": "", "allowedUsers": [], "allowAll": false },
     "qq":      { "enabled": true, "appId": "...", "secret": "...", "allowedUsers": [], "allowAll": false },
@@ -90,18 +75,21 @@ pnpm add @larksuiteoapi/node-sdk   # 或随 bundle 一起 pnpm install
 }
 ```
 
+- `runtime.provider` / `runtime.model` 留空时，桥接会话使用部署默认模型（与新建会话一致）。若部署有多个模型，建议显式填写设置页「模型」里显示的 provider（如 `deepseek`）与 model id。
+- 设置页的改动会通过 `POST /omni-bridge/set-config` 写回该文件（原子覆盖为整份 JSON）。
+
 ### 发送者白名单（安全默认）
 
 每个频道默认**拒绝所有入站消息**（`allowAll: false` 且 `allowedUsers` 为空时无人可用）。运营者二选一显式放行：
 
-- `allowedUsers`: 允许的发送者 ID 数组。微信用 `from_user_id`（如 `xxx@im.wechat`），QQ 单聊/群聊用成员 `openid`，飞书用 `sender_open_id`。未授权消息会收到一条「未授权」提示，并在 host 日志打印 `[bridge] unauthorized <channel> sender=<id>`（可用它找到自己的 ID）。
-- `allowAll: true`: 允许所有人（显式选择开放，不建议生产使用）。
+- `allowedUsers`：允许的发送者 ID 数组。微信用 `from_user_id`（如 `xxx@im.wechat`），QQ 单聊/群聊用成员 `openid`，飞书用 `sender_open_id`。未授权消息会收到一条「未授权」提示，并在 host 日志打印 `[bridge] unauthorized <channel> sender=<id>`（可用它找到自己的 ID）。
+- `allowAll: true`：允许所有人（显式选择开放，不建议生产使用）。
 
 设置页每个通道卡片也提供「允许的用户 ID（逗号分隔）」与「允许所有人」开关。
 
 ### 微信
 
-1. 在设置页点「获取二维码」→ 手机扫码登录，自动回填 `botToken`。
+1. 在设置页点「获取二维码」→ 手机扫码登录，自动回填 `botToken` 并启用通道。
 2. `defaultTarget` 留空则回复私信者。
 
 ### QQ
@@ -120,13 +108,43 @@ pnpm add @larksuiteoapi/node-sdk   # 或随 bundle 一起 pnpm install
 
 ## 使用
 
-安装并重启后，设置页出现「远程桥接」卡片（微信/QQ/飞书三张配置卡）。
+安装并重启后，设置页出现「远程桥接 / Omni Bridge」卡片（微信/QQ/飞书三张配置卡）。通道启用后，对应 IM 里给机器人发消息即进入 `omni-bridge-<channel>` 会话；Agent 的回复会实时回传到该渠道。
+
+host 日志关键字：
+
+- `[bridge] Omni Bridge host ready (DSH 0.2.x)`：host 半区 apply 成功。
+- `[bridge] 会话就绪: omni-bridge-<channel>`：桥接会话已创建/恢复。
+- `[bridge] unauthorized ... sender=<id>`：白名单未放行，用该 ID 填 `allowedUsers`。
+- `[bridge] 微信轮询失败 / QQ 网关失败 / 飞书网关失败`：看下一条的错误详情。
+
+## 与上游的差异（0.2.x 适配点）
+
+| 上游（0.1.x） | 本 fork（0.2.2-rc.5） | 原因 |
+| --- | --- | --- |
+| `export const inject` 同左 | 同左（`subprocess/agents/sessionPersistence/timer/sandboxPolicy`） | 服务仍在 |
+| `sessionPersistence.readFrom(id, seq)` 轮询水位 | `sessionPersistence.stat(id)` 判存在 + `ctx.on('session/event', …)` 取 `assistant/message` | 0.2.x 持久化改为 handle API，`readFrom` 已移除 |
+| `sessionPersistence.list()` 取 `h.id` | `stat(id)` | `list()` 返回 snapshot（id 在 `header.id`） |
+| 每次 HTTP 调用起一个 `node -e` 子进程 | host 进程内 `fetch`（共用 `AbortSignal.timeout`） | 少一层子进程，去掉对 PATH 里 `node` 的依赖 |
+| 配置读写也走 `node` 子进程 | `node:fs/promises` 直接读写（目录 0700/文件 0600） | 同上 |
+| `subprocess.spawn` 的 QQ/飞书子进程只给 stdout | 显式 `stdin:'ignore'` + `stdout/stderr:'pipe'`，并用行缓冲消费 stdout | 0.2.x 的 spawn spec 不再补默认 stdio |
+| 内联 `node -e` 的 QQ JSON 上报脚本 | 独立 `lib/qq-ws.cjs`（行为一致） | 避免超长内联字符串与 argv 偏移问题 |
+| 拉子进程用裸 `node` | `process.execPath` +（桌面版）`ELECTRON_RUN_AS_NODE=1` | 桌面版 PATH 里不保证有 `node`，而 Electron 本体可当 Node 用 |
+| `agent.followup({id, role, content, source:{kind:'plugin',…}})` | `followup({id, role:'user', content, source:{kind:'user'}})` | 0.2.x 的 `MessageSource` 是合并扩展的联合类型，不再有通用 `plugin` kind；IM 入站语义上就是用户输入 |
+| `agents.create({sessionId, meta:{cwd}, agentOptions})` / `resume({resumeSessionId, agentOptions})` | 同左，但 `agentOptions` 仅在配置了 provider/model 时传；不再硬编码 `deepseek-official` / `deepseek-v4-flash` | 0.2.x 模型路由与部署默认值变化，硬编码会创建出无法推理的会话 |
+| `dsh.client.inject: [ui-settings, ui-slots]` | `[ui-settings]` | 0.2.2 运行时里没有 `dsh-client-ui-slots` 包，`dsh.client.inject` 是包级依赖边，必须指向真实存在的 client 包 |
+| slot 注册带 `inject: () => ({})` 选项 | 去掉未知注册选项 | 0.2.x `settings.section` 注册字段为 `id/order/label` |
+| `dsh.compatibility.dsh` 自定义字段 | 增加 `engines.dsh: ">=0.2.2-rc.5"`（并同步 `dsh.compatibility`） | 0.2.1-alpha.3 起兼容性以 `engines.dsh` 为准，缺失时回退 peer 依赖 |
+| Node 22.13 | Node 24.9+ | DSH 0.2.1-rc.2 起只支持 Node 24.9+ |
 
 ## 已知限制
 
-- 飞书被动回复有时效（收到消息后有限时间内回复）。
-- `weixin-qr` / `weixin-poll` 使用 iLink 扫码登录流程，`botToken` 会写入 `~/.dsh/omni-bridge-config.json`。
+- **配置不在 profile 配置树里**：沿用上游的独立 JSON 配置文件（不是 `cordis.patch.yml`，不会破坏用户 patch）。若要上架官方插件市场，建议后续迁移到插件行 `Config` + `ctx.credentials` 存密钥。
+- **密钥明文落盘**：`botToken` / `appSecret` 保存在本机 `0600` 文件里，未使用 DSH credentials 服务。
+- **需要重启**：bundle 行在启动时组合；安装/升级后必须重启 DSH。
+- **端到端未验证**：install/start 验证不包含真实微信/QQ/飞书凭据下的收发（需要外部账号与服务）。
+- 飞书被动回复有时效（收到消息后需在平台限定时间内回复）。
+- 飞书/QQ 长连接是独立子进程，异常退出后需在设置页点「重启网关」（或重启 DSH）。
 
 ## License
 
-MIT
+MIT，遵循上游。上游版权归 baisama-cloud；本 fork 的适配改动同样以 MIT 发布。

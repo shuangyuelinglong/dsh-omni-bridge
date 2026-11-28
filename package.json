@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/baisama-cloud/dsh-omni-bridge.git"
+    "url": "git+https://github.com/shuangyuelinglong/dsh-omni-bridge.git"
   },
-  "homepage": "https://github.com/baisama-cloud/dsh-omni-bridge",
+  "homepage": "https://github.com/shuangyuelinglong/dsh-omni-bridge",
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
   },
@@ -69,6 +69,7 @@
     "cordis.patch.yml",
     "README.md",
     "INSTALL.md",
+    "PUBLISH.md",
     "COMPATIBILITY.md",
     "LICENSE"
   ]

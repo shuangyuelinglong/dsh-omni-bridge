@@ -12,6 +12,7 @@
 - **Node.js 范围**：`>=24.9.0`（DSH 0.2.1-rc.2 起要求 Node 24.9+，不再支持 Node 22）。
 - **验证目标版本**：`0.2.2-rc.5`（npm 官方 CLI 包 `@deepseek-ai/dsh@0.2.2-rc.5`）。
 - **不兼容 0.1.x**：本 fork 使用 `sessionPersistence.stat` + `session/event`，二者属于 0.2.x 接口。
+- **安装期依赖**：微信/QQ 通道无第三方运行时依赖（host `fetch` + Node 全局 `WebSocket`），安装不会触发任何第三方构建脚本；飞书 SDK `@larksuiteoapi/node-sdk` 是可选 peerDependency，需要飞书时再在 profile 内单独安装（见 README「依赖」）。
 
 ## 一次性 Profile 验证方法
 
@@ -44,7 +45,7 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.0` | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config | ✅ QQ 网关拉起/退出日志 |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.1`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config | ✅ QQ 网关拉起/退出日志 |
 
 ## 环境
 

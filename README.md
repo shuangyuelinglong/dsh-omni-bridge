@@ -45,7 +45,7 @@ dsh plugin --profile desktop add file:D:/path/to/dsh-omni-bridge
    ```bash
    pnpm add file:D:/path/to/dsh-omni-bridge
    ```
-   （会自动安装 `@larksuiteoapi/node-sdk` 依赖）
+   （微信/QQ 无第三方依赖；飞书需另装 `@larksuiteoapi/node-sdk`，见「依赖」）
 2. 在 profile 的 `package.json` 的 `dsh.profile.bundles` 数组末尾追加 `"dsh-omni-bridge"`。
 3. 重启 DSH。bundle 层在启动时组合，**必须重启**才生效。
 
@@ -59,6 +59,17 @@ dsh plugin --profile desktop add file:D:/path/to/dsh-omni-bridge
 - **Node.js**：`>=24.9.0`（DSH 0.2.1-rc.2 起不再支持 Node 22）。
 - 已在 **0.2.2-rc.5** 上完成一次性 profile 的 install / start 验证，方法与证据见 [COMPATIBILITY.md](./COMPATIBILITY.md)。
 - 不声明兼容 0.1.x：本 fork 使用了 `sessionPersistence.stat`、`session/event` 等 0.2.x 才有的接口。
+
+## 依赖
+
+- **微信 / QQ**：无第三方运行时依赖（只用 host 进程的 `fetch` 和 Node 全局 `WebSocket`），开箱即用。
+- **飞书**：需要官方 SDK。本包把它声明为**可选 peerDependency**（默认不自动安装，避免把它的构建脚本带进安装流程）；启用飞书前在 profile 目录单独安装：
+  ```bash
+  pnpm add @larksuiteoapi/node-sdk
+  ```
+  未安装时飞书长连接子进程会退出并打印 `sdk-missing`，微信/QQ 不受影响。
+
+`lib/feishu-ws.cjs` 通过 `require('@larksuiteoapi/node-sdk')` 加载 SDK，Node 从该脚本所在目录向上解析到 profile 的 `node_modules`；所以 SDK 是 profile 级依赖，装一次对 profile 内所有插件生效。
 
 ## 配置
 
@@ -140,6 +151,7 @@ host 日志关键字：
 
 - **配置不在 profile 配置树里**：沿用上游的独立 JSON 配置文件（不是 `cordis.patch.yml`，不会破坏用户 patch）。若要上架官方插件市场，建议后续迁移到插件行 `Config` + `ctx.credentials` 存密钥。
 - **密钥明文落盘**：`botToken` / `appSecret` 保存在本机 `0600` 文件里，未使用 DSH credentials 服务。
+- **飞书 SDK 可选**：飞书通道需在 profile 内另装 `@larksuiteoapi/node-sdk`（可选 peer），微信/QQ 无此要求。
 - **需要重启**：bundle 行在启动时组合；安装/升级后必须重启 DSH。
 - **端到端未验证**：install/start 验证不包含真实微信/QQ/飞书凭据下的收发（需要外部账号与服务）。
 - 飞书被动回复有时效（收到消息后需在平台限定时间内回复）。

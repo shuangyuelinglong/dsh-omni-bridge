@@ -167,6 +167,20 @@ DSH 里的图片/文件是附件对象，不会自动变成 IM 文本；本 fork
 - 桥接提示词已让模型优先用普通文字提问，交互式提问属于兜底路径。
 - 自检接口：`POST /omni-bridge/diag-ask` 会通过同一路径发一道测试选择题，结果看 `GET /omni-bridge/diag` 的 `qa.last`。
 
+### 微信侧命令（选会话）
+
+不用回电脑，直接在微信里发命令（支持中文别名，命令不会传给 agent，白名单用户可用）：
+
+| 命令 | 作用 |
+|---|---|
+| `/list` / 「列表」 | 列出可绑定会话：在线/存档、id、cwd、preset、当前绑定与已桥接通道（最多 15 条，存档很多时只显示最近的一部分） |
+| `/bind 3` 或 `/bind session-xxxx…` | 把当前微信通道绑定到该会话（序号、完整 id、唯一前缀都可以） |
+| `/unbind` / 「解绑」 | 取消绑定，回到独立 `omni-bridge-weixin` |
+| `/status` / 「状态」 | 当前绑定、在线状态、preset、模型、已中继回复数 |
+| `/help` / 「帮助」 | 用法 |
+
+绑定会立即预热目标会话，之后的消息直接进入该上下文；绑定关系写入配置，重启后仍生效。
+
 ### 诊断接口（本地 loopback）
 
 - `GET /omni-bridge/diag`：返回桥接会话实际使用的模型路由（`route`）、运行时（`runtime.cwd`/`annotate`）、各通道桥接会话配置（`sessionId`/`boundSessionId`/`preset`/`live`）、`liveSessions`（可绑定的在线会话列表）、最近被白名单拒绝的发送者 ID（`lastUnauthorized`）、已中继回复数（`relayCount`）、媒体与答题状态。

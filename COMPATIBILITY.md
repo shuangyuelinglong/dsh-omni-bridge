@@ -45,12 +45,11 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.1`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config | ✅ QQ 网关拉起/退出日志 |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.2`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`/omni-bridge/diag`；`ensure-agent` 创建桥接会话 | ✅ QQ 网关拉起/退出日志 |
 
 ## 环境
 
-- Windows；Node.js `v24.14.1`；pnpm `9.15.9`；DSH CLI `0.2.2-rc.5`。
-- 验证日志（一次性生成，未提交）位于隔离测试目录的 `logs/`：
+- Windows；Node.js `v24.14.1`；pnpm `9.15.9`；DSH CLI `0.2.2-rc.5`。- 验证日志（一次性生成，未提交）位于隔离测试目录的 `logs/`：
   `npm-install.log`、`pnpm-install.log`、`plugin-add-liveworktree.log`、
   `plugin-add-baseline.log`、`fork-web*.log`、`fork-index2.html` 等。
 
@@ -74,3 +73,12 @@
 
 修改插件代码后若引入新的 DSH 服务依赖或变更 Node 要求，应按上述方法在受影响的 DSH
 发行版上重跑验证，并同步更新本表与 `package.json` 的 `engines.dsh` / `dsh.compatibility`。
+
+## 桌面版（Electron，0.2.2-rc.5）安装实测
+
+- 通过插件管理后端安装本地 bundle `0.4.2`：`application=applied`（HMR 生效，无需重启），
+  profile `package.json` 增加 `dsh-omni-bridge` 依赖与 `dsh.profile.bundles` 条目。
+- `GET /omni-bridge/diag` 返回部署默认模型路由
+  `{"provider":"deepseek-account","model":"deepseek-flash","reasoningEffort":"max"}`，
+  `POST /omni-bridge/ensure-agent {"channel":"weixin"}` 返回 `live=true`（桥接会话创建成功）。
+- 微信端到端仍待真实扫码登录后的收发验证（需要用户手机与微信 ClawBot），不属于自动验证范围。

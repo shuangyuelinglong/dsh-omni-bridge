@@ -93,7 +93,7 @@ dsh plugin --profile desktop add file:D:/path/to/dsh-omni-bridge
 
 每个频道默认**拒绝所有入站消息**（`allowAll: false` 且 `allowedUsers` 为空时无人可用）。运营者二选一显式放行：
 
-- `allowedUsers`：允许的发送者 ID 数组。微信用 `from_user_id`（如 `xxx@im.wechat`），QQ 单聊/群聊用成员 `openid`，飞书用 `sender_open_id`。未授权消息会收到一条「未授权」提示，并在 host 日志打印 `[bridge] unauthorized <channel> sender=<id>`（可用它找到自己的 ID）。
+- `allowedUsers`：允许的发送者 ID 数组。微信用 `from_user_id`（如 `xxx@im.wechat`），QQ 单聊/群聊用成员 `openid`，飞书用 `sender_open_id`。未授权消息会收到一条「未授权」提示，同时最近的发送者 ID 会出现在 `GET /omni-bridge/diag` 的 `lastUnauthorized` 里（推荐用它复制 ID 后再填白名单）。
 - `allowAll: true`：允许所有人（显式选择开放，不建议生产使用）。
 
 设置页每个通道卡片也提供「允许的用户 ID（逗号分隔）」与「允许所有人」开关。
@@ -127,6 +127,12 @@ host 日志关键字：
 - `[bridge] 会话就绪: omni-bridge-<channel>`：桥接会话已创建/恢复。
 - `[bridge] unauthorized ... sender=<id>`：白名单未放行，用该 ID 填 `allowedUsers`。
 - `[bridge] 微信轮询失败 / QQ 网关失败 / 飞书网关失败`：看下一条的错误详情。
+
+### 诊断接口（本地 loopback）
+
+- `GET /omni-bridge/diag`：返回桥接会话实际使用的模型路由（`route`，取插件配置或部署默认模型）、各通道桥接会话是否已创建（`live`）、最近被白名单拒绝的发送者 ID（`lastUnauthorized`）、已中继回复数（`relayCount`）。
+- `POST /omni-bridge/ensure-agent`，body `{"channel":"weixin"}`：立即创建/恢复该通道的桥接会话（微信配置好后不需要手动调用，这里用于排查）。
+- 桌面版可以直接在浏览器打开 `http://127.0.0.1:<GUI端口>/omni-bridge/diag`（端口以启动日志 `dsh web:` 为准）查看 JSON；控制台输出的中文日志在桌面版不一定可见，这个接口就是替代入口。
 
 ## 与上游的差异（0.2.x 适配点）
 

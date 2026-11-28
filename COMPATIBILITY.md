@@ -49,7 +49,7 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.9.1`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media`/`diag-ask`/`diag-command` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发；steer 插入；答题/审批桥；通道绑定与微信侧 /list /bind /unbind /status 命令实测通过；工作区过滤+会话标题实测通过 |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.9.2`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media`/`diag-ask`/`diag-command` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发；steer 插入；答题/审批桥；通道绑定与 /list（8 工作区 306 会话分组）/list here/bind/unbind/status 实测通过 |
 
 ## 环境
 
@@ -81,7 +81,7 @@
 
 ## 桌面版（Electron，0.2.2-rc.5）安装实测
 
-- 通过插件管理后端安装本地 bundle `0.9.1`：`application=applied`（HMR 生效，无需重启），
+- 通过插件管理后端安装本地 bundle `0.9.2`：`application=applied`（HMR 生效，无需重启），
   profile `package.json` 增加 `dsh-omni-bridge` 依赖与 `dsh.profile.bundles` 条目。
 - `GET /omni-bridge/diag` 返回部署默认模型路由
   `{"provider":"deepseek-account","model":"deepseek-flash","reasoningEffort":"max"}`，

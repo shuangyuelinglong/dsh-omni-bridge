@@ -49,7 +49,7 @@
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.5.0`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面） |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.5.1`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt`/`diag-media` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面）；微信图片/文件双向收发实测通过 |
 
 ## 环境
 
@@ -81,7 +81,7 @@
 
 ## 桌面版（Electron，0.2.2-rc.5）安装实测
 
-- 通过插件管理后端安装本地 bundle `0.5.0`：`application=applied`（HMR 生效，无需重启），
+- 通过插件管理后端安装本地 bundle `0.5.1`：`application=applied`（HMR 生效，无需重启），
   profile `package.json` 增加 `dsh-omni-bridge` 依赖与 `dsh.profile.bundles` 条目。
 - `GET /omni-bridge/diag` 返回部署默认模型路由
   `{"provider":"deepseek-account","model":"deepseek-flash","reasoningEffort":"max"}`，
@@ -91,8 +91,11 @@
 - **全套能力验证**：`POST /omni-bridge/diag-prompt {"channel":"weixin"}` 显示
   `hasBridgePrompt=true`、`toolCount=61`（preset 工具 + MCP 桌面控制/Blender + `ops_*`），
   相比未挂 preset 时的 30 个 root 级工具显著补全；会话系统提示词 11898 字符。
-- **媒体链路（0.5.0）**：`getuploadurl → AES-128-ECB(PKCS7) → CDN upload →
-  sendmessage(image_item/file_item)` 与入站 CDN 下载解密已实现；`diag` 暴露
-  `media.imagesSent/filesSent/lastError`、outbox/inbox 路径；`POST /omni-bridge/diag-media`
-  可发送本地文件做端到端验证。真实微信收发以用户手机上的实际接收为准。
+- **媒体链路（0.5.x）**：`getuploadurl → AES-128-ECB(PKCS7) → CDN upload →
+  sendmessage(image_item/file_item)` 与入站 CDN 下载解密已实现；在桌面版实测
+  `POST /omni-bridge/diag-media` 发送 `icon.png`（图片）与 `app-update.yml`（文件）
+  均返回 `{"ok":true,"channel":"weixin","status":200}`，用户微信端确认收到。
+- **入站前缀（0.5.1）**：账号主人的消息前缀为 `[微信]`，其他被放行发送者为
+  `[微信|xxxxxx]`；实测新消息以 `[微信|diag] prefix-check` 入库（非主人分支），
+  主人分支由下一轮真实微信消息验证。
 - 微信端到端的人工复测仍以用户手机发消息为准；自动验证覆盖到宿主 compose/apply 与工具清单。

@@ -36,20 +36,25 @@
 8. 子进程网关：用假凭据启用 QQ 并 `POST /omni-bridge/qq-restart`，日志依次出现
    `[bridge] QQ 网关子进程已启动`、`[bridge] QQ stderr: no-token:{"code":100007,...}`、
    `[bridge] QQ 网关退出`——证明 0.2.x `subprocess.spawn` 的显式 stdio spec、行泵与 fetch 均生效。
-9. 客户端半区单测：在 vm 沙箱里用 stub `window.__ModuleLoader__`/`document`/`react` 执行
-   `lib/client.js`，插槽注册参数为 `{name:'settings.section', id:'omni-bridge', order:60,
-   label:()=>'远程桥接'}`，组件首渲染返回占位符且样式节点已挂载。
-10. 清理：删除一次性 `DSH_HOME` 目录即回滚；未在 profile 外写入状态。
+9. 全套能力：`POST /omni-bridge/ensure-agent {"channel":"feishu"}` 新建会话后
+   `POST /omni-bridge/diag-turn` 强制一轮，读取会话日志确认 `session.agentPreset=standard`、
+   系统提示词含桥接段落（`hasBridgePrompt=true`）、`request/header.tools` 从 30 个 root 级工具
+   提升到 31 个（隔离 profile；桌面 profile 含 MCP/ops 共 61 个）。
+10. 客户端半区单测：在 vm 沙箱里用 stub `window.__ModuleLoader__`/`document`/`react` 执行
+    `lib/client.js`，插槽注册参数为 `{name:'settings.section', id:'omni-bridge', order:60,
+    label:()=>'远程桥接'}`，组件首渲染返回占位符且样式节点已挂载。
+11. 清理：删除一次性 `DSH_HOME` 目录即回滚；未在 profile 外写入状态。
 
 ## 结果
 
 | DSH 发行版 | 状态 | install | start（宿主 apply 日志） | web boot graph | host RPC | 子进程网关 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.2`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`/omni-bridge/diag`；`ensure-agent` 创建桥接会话 | ✅ QQ 网关拉起/退出日志 |
+| `0.2.2-rc.5` | compatible | ✅ `plugin add` exit 0，`+ dsh-omni-bridge 0.4.5`（微信/QQ 零第三方依赖，无被拦截的构建脚本） | ✅ `[bridge] Omni Bridge host ready (DSH 0.2.x)` | ✅ 条目 + bundle 200 | ✅ get/set-config；`diag`/`ensure-agent`/`diag-prompt` | ✅ QQ 网关拉起/退出日志；preset 挂载后工具数 31（隔离）/ 61（桌面） |
 
 ## 环境
 
-- Windows；Node.js `v24.14.1`；pnpm `9.15.9`；DSH CLI `0.2.2-rc.5`。- 验证日志（一次性生成，未提交）位于隔离测试目录的 `logs/`：
+- Windows；Node.js `v24.14.1`；pnpm `9.15.9`；DSH CLI `0.2.2-rc.5`。
+- 验证日志（一次性生成，未提交）位于隔离测试目录的 `logs/`：
   `npm-install.log`、`pnpm-install.log`、`plugin-add-liveworktree.log`、
   `plugin-add-baseline.log`、`fork-web*.log`、`fork-index2.html` 等。
 
@@ -76,9 +81,14 @@
 
 ## 桌面版（Electron，0.2.2-rc.5）安装实测
 
-- 通过插件管理后端安装本地 bundle `0.4.2`：`application=applied`（HMR 生效，无需重启），
+- 通过插件管理后端安装本地 bundle `0.4.5`：`application=applied`（HMR 生效，无需重启），
   profile `package.json` 增加 `dsh-omni-bridge` 依赖与 `dsh.profile.bundles` 条目。
 - `GET /omni-bridge/diag` 返回部署默认模型路由
   `{"provider":"deepseek-account","model":"deepseek-flash","reasoningEffort":"max"}`，
   `POST /omni-bridge/ensure-agent {"channel":"weixin"}` 返回 `live=true`（桥接会话创建成功）。
-- 微信端到端仍待真实扫码登录后的收发验证（需要用户手机与微信 ClawBot），不属于自动验证范围。
+- 微信扫码登录已在真实桌面 profile 完成（`get-config` 显示 `hasBotToken=true`、`botId` 为
+  `...@im.bot`），扫码后消息 → Agent → 回复中继已跑通一次完整 Turn（`relayCount` 增长）。
+- **全套能力验证**：`POST /omni-bridge/diag-prompt {"channel":"weixin"}` 显示
+  `hasBridgePrompt=true`、`toolCount=61`（preset 工具 + MCP 桌面控制/Blender + `ops_*`），
+  相比未挂 preset 时的 30 个 root 级工具显著补全；会话系统提示词 11898 字符。
+- 微信端到端的人工复测仍以用户手机发消息为准；自动验证覆盖到宿主 compose/apply 与工具清单。

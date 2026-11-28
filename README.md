@@ -77,7 +77,7 @@ dsh plugin --profile desktop add file:D:/path/to/dsh-omni-bridge
 
 ```json
 {
-  "runtime": { "provider": "", "model": "" },
+  "runtime": { "provider": "", "model": "", "cwd": "", "annotate": true },
   "channels": {
     "weixin": { "enabled": true, "botToken": "...", "defaultTarget": "", "allowedUsers": [], "allowAll": false },
     "qq":      { "enabled": true, "appId": "...", "secret": "...", "allowedUsers": [], "allowAll": false },
@@ -87,6 +87,8 @@ dsh plugin --profile desktop add file:D:/path/to/dsh-omni-bridge
 ```
 
 - `runtime.provider` / `runtime.model` 留空时，桥接会话使用部署默认模型（与新建会话一致）。若部署有多个模型，建议显式填写设置页「模型」里显示的 provider（如 `deepseek`）与 model id。
+- `runtime.cwd`：自定义桥接会话的工作目录（留空用部署的 `sandboxPolicy.workspaceRoot`；只对新建会话生效，已有会话继续用它创建时记录的目录）。
+- `runtime.annotate`：是否给入站消息加 `[微信|from:<发送者ID>]` 前缀（默认 `true`，方便模型区分渠道与发送者；设 `false` 则只发原文）。
 - 设置页的改动会通过 `POST /omni-bridge/set-config` 写回该文件（原子覆盖为整份 JSON）。
 
 ### 发送者白名单（安全默认）
@@ -128,11 +130,24 @@ host 日志关键字：
 - `[bridge] unauthorized ... sender=<id>`：白名单未放行，用该 ID 填 `allowedUsers`。
 - `[bridge] 微信轮询失败 / QQ 网关失败 / 飞书网关失败`：看下一条的错误详情。
 
+## 作为远程电脑助手（默认行为）
+
+桥接会话不是"裸模型"：创建/恢复时会把**部署配置的 Agent preset**（默认 preset，与 GUI 新建会话同一套组合）挂进该会话的 scoped context，因此它拥有与 GUI 会话一致的全套能力——文件读写、shell、web 搜索/抓取、子代理、skill、定时任务、MCP 服务器（桌面控制/Blender 等，取决于 profile 配置的 MCP）以及桌面版注入的 `ops_*` 工具。同时插件会给该会话注册一段桥接专用提示词，约定远程助手行为：
+
+- 知道消息来自即时通讯（微信/QQ/飞书），回复会以纯文本发回手机，因此回复简短、先给结论、长内容分条；
+- 屏幕截图/图片/文件无法回传给聊天软件，需要"让用户看到"时用文字描述关键内容；
+- 每条消息带 `[微信|from:<发送者ID>]` 前缀（`runtime.annotate` 可关），模型能区分渠道与发送者；
+- 删除/覆盖/外发、关机重启、支付、账号权限等高风险操作，先说明再等确认（提示词约束，不是强制沙箱）。
+
+排查时可用 `POST /omni-bridge/diag-prompt {"channel":"weixin"}` 查看当前工具清单和系统提示是否含桥接段。
+
 ### 诊断接口（本地 loopback）
 
-- `GET /omni-bridge/diag`：返回桥接会话实际使用的模型路由（`route`，取插件配置或部署默认模型）、各通道桥接会话是否已创建（`live`）、最近被白名单拒绝的发送者 ID（`lastUnauthorized`）、已中继回复数（`relayCount`）。
+- `GET /omni-bridge/diag`：返回桥接会话实际使用的模型路由（`route`）、运行时（`runtime.cwd`/`annotate`）、各通道桥接会话是否已创建（`live`）、会话 preset（`agentPreset`）、最近被白名单拒绝的发送者 ID（`lastUnauthorized`）、已中继回复数（`relayCount`）。
 - `POST /omni-bridge/ensure-agent`，body `{"channel":"weixin"}`：立即创建/恢复该通道的桥接会话（微信配置好后不需要手动调用，这里用于排查）。
-- 桌面版可以直接在浏览器打开 `http://127.0.0.1:<GUI端口>/omni-bridge/diag`（端口以启动日志 `dsh web:` 为准）查看 JSON；控制台输出的中文日志在桌面版不一定可见，这个接口就是替代入口。
+- `POST /omni-bridge/diag-prompt`，body `{"channel":"weixin"}`：返回该桥接会话最近一次提交的系统提示词长度/是否含桥接段落、**完整的工具名列表与数量**（用来确认"全套功能"是否生效）、消息计数。
+- `POST /omni-bridge/diag-turn`，body `{"channel":"weixin","text":"..."}`：向桥接会话投递一条诊断消息，强制跑一轮（会消耗一次模型调用）。用于验证完整链路；没有模型凭据时会失败，属预期。
+- 桌面版可以直接在浏览器打开 `http://127.0.0.1:<GUI端口>/omni-bridge/diag`（端口以启动日志 `dsh: web:` 为准）查看 JSON；控制台输出的中文日志在桌面版不一定可见，这些接口就是替代入口。
 
 ## 与上游的差异（0.2.x 适配点）
 
@@ -148,6 +163,9 @@ host 日志关键字：
 | 拉子进程用裸 `node` | `process.execPath` +（桌面版）`ELECTRON_RUN_AS_NODE=1` | 桌面版 PATH 里不保证有 `node`，而 Electron 本体可当 Node 用 |
 | `agent.followup({id, role, content, source:{kind:'plugin',…}})` | `followup({id, role:'user', content, source:{kind:'user'}})` | 0.2.x 的 `MessageSource` 是合并扩展的联合类型，不再有通用 `plugin` kind；IM 入站语义上就是用户输入 |
 | `agents.create({sessionId, meta:{cwd}, agentOptions})` / `resume({resumeSessionId, agentOptions})` | 同左，但 `agentOptions` 仅在配置了 provider/model 时传；不再硬编码 `deepseek-official` / `deepseek-v4-flash` | 0.2.x 模型路由与部署默认值变化，硬编码会创建出无法推理的会话 |
+| 裸 create（只有 root 组合工具，约 30 个） | create/resume 的 `setup` 里 `AgentPresets.resolve/mount` 挂部署默认 preset，并注册桥接提示词段；工具数提升到与 GUI 会话一致（桌面版实测 61 个，含 MCP 桌面控制/Blender/ops_*） | 0.2.x 的 GUI 会话能力由 per-session preset 组合提供，跳过 preset 会缺文件/Web/子代理等工具 |
+| 入站消息只发原文 | 可配置 `[渠道\|from:<发送者ID>]` 前缀（`runtime.annotate`） | 让模型知道渠道与发送者，便于远程助手场景判断 |
+| 无诊断接口 | `diag` / `ensure-agent` / `diag-prompt` / `diag-turn` | 桌面版看不到 host 日志，用 loopback JSON 接口排查 |
 | `dsh.client.inject: [ui-settings, ui-slots]` | `[ui-settings]` | 0.2.2 运行时里没有 `dsh-client-ui-slots` 包，`dsh.client.inject` 是包级依赖边，必须指向真实存在的 client 包 |
 | slot 注册带 `inject: () => ({})` 选项 | 去掉未知注册选项 | 0.2.x `settings.section` 注册字段为 `id/order/label` |
 | `dsh.compatibility.dsh` 自定义字段 | 增加 `engines.dsh: ">=0.2.2-rc.5"`（并同步 `dsh.compatibility`） | 0.2.1-alpha.3 起兼容性以 `engines.dsh` 为准，缺失时回退 peer 依赖 |
@@ -159,7 +177,9 @@ host 日志关键字：
 - **密钥明文落盘**：`botToken` / `appSecret` 保存在本机 `0600` 文件里，未使用 DSH credentials 服务。
 - **飞书 SDK 可选**：飞书通道需在 profile 内另装 `@larksuiteoapi/node-sdk`（可选 peer），微信/QQ 无此要求。
 - **需要重启**：bundle 行在启动时组合；安装/升级后必须重启 DSH。
-- **端到端未验证**：install/start 验证不包含真实微信/QQ/飞书凭据下的收发（需要外部账号与服务）。
+- **端到端未验证（自动）**：install/start 验证不包含真实微信/QQ/飞书凭据下的收发（需要外部账号与服务）；但本 fork 已在真实桌面 profile 上验证过模型路由、preset 挂载与微信扫码登录。
+- **回复逐条转发**：一个 Turn 里每个带文本的 assistant 消息都会单独发一条 IM 消息（过程汇报 + 最终结果），长任务会产生多条消息。
+- **工作目录固定在会话创建时**：`runtime.cwd` 只影响新建会话；已有 `omni-bridge-<channel>` 会话继续使用创建时记录的 cwd。
 - 飞书被动回复有时效（收到消息后需在平台限定时间内回复）。
 - 飞书/QQ 长连接是独立子进程，异常退出后需在设置页点「重启网关」（或重启 DSH）。
 

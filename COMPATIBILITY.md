@@ -102,6 +102,10 @@
   空闲时走 `agent.followup()`；`diag.deliveries` 暴露两类投递计数。实测：先投递一条
   20 秒长任务（followup +1），7 秒后再投一条 → `deliveries` 变为
   `{followup:3, steer:1}`，确认第二条以 steering 插入当前轮。
+- **分发 tarball（0.9.3）**：`npm pack` 产物 `dsh-omni-bridge-0.9.3.tgz`（44 KB / 143 KB 解包，10 个文件）
+  在一次性 profile 中 `dsh plugin --profile dist add -w file:.../dsh-omni-bridge-0.9.3.tgz`
+  安装成功，`--dump-config` 出现插件层，启动 web 后日志出现
+  `[bridge] Omni Bridge host ready (DSH 0.2.x)`，`/omni-bridge/diag` 正常返回。
 - **答题/审批桥（0.7.0）**：`user-questions/request` 与 `approval/request` waterfall
   在桥接会话上把问题/审批发到微信，并把下一条入站文本作为答案（数字/文字、同意/拒绝，
   5 分钟超时回退 `next()`）。`diag.qa` 暴露 `pending`/`last`，`diag-ask` 可发测试选择题；

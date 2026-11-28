@@ -89,6 +89,9 @@ dsh plugin --profile desktop add file:D:/path/to/dsh-omni-bridge
 - `runtime.provider` / `runtime.model` 留空时，桥接会话使用部署默认模型（与新建会话一致）。若部署有多个模型，建议显式填写设置页「模型」里显示的 provider（如 `deepseek`）与 model id。
 - `runtime.cwd`：自定义桥接会话的工作目录（留空用部署的 `sandboxPolicy.workspaceRoot`；只对新建会话生效，已有会话继续用它创建时记录的目录）。
 - `runtime.annotate`：是否给入站消息加简短前缀（默认 `true`）：账号主人本人是 `[微信]`，其他被放行的发送者是 `[微信|xxxxxx]`（ID 尾号）；设 `false` 则只发原文。
+- `channels.<channel>.sessionId`：**把该通道指向另一个已有会话**（GUI 正在聊的会话、另一个桥接会话、或任何已持久化会话 ID），留空则用独立的 `omni-bridge-<channel>`。绑定到 GUI 会话后，微信和 GUI 共用同一份上下文与历史，回复也会中继到微信。
+- `channels.<channel>.preset`：新建桥接会话时使用哪个 Agent preset（留空用部署默认，例如 `standard`）。
+- 设置页每个通道卡片也有「绑定已有会话 ID」输入框；`GET /omni-bridge/diag` 的 `liveSessions` 会列出当前可绑定的在线会话 id/状态/工作目录/preset。
 - 设置页的改动会通过 `POST /omni-bridge/set-config` 写回该文件（原子覆盖为整份 JSON）。
 
 ### 发送者白名单（安全默认）
@@ -166,7 +169,7 @@ DSH 里的图片/文件是附件对象，不会自动变成 IM 文本；本 fork
 
 ### 诊断接口（本地 loopback）
 
-- `GET /omni-bridge/diag`：返回桥接会话实际使用的模型路由（`route`）、运行时（`runtime.cwd`/`annotate`）、各通道桥接会话是否已创建（`live`）、会话 preset（`agentPreset`）、最近被白名单拒绝的发送者 ID（`lastUnauthorized`）、已中继回复数（`relayCount`）。
+- `GET /omni-bridge/diag`：返回桥接会话实际使用的模型路由（`route`）、运行时（`runtime.cwd`/`annotate`）、各通道桥接会话配置（`sessionId`/`boundSessionId`/`preset`/`live`）、`liveSessions`（可绑定的在线会话列表）、最近被白名单拒绝的发送者 ID（`lastUnauthorized`）、已中继回复数（`relayCount`）、媒体与答题状态。
 - `POST /omni-bridge/ensure-agent`，body `{"channel":"weixin"}`：立即创建/恢复该通道的桥接会话（微信配置好后不需要手动调用，这里用于排查）。
 - `POST /omni-bridge/diag-prompt`，body `{"channel":"weixin"}`：返回该桥接会话最近一次提交的系统提示词长度/是否含桥接段落、**完整的工具名列表与数量**（用来确认"全套功能"是否生效）、消息计数。
 - `POST /omni-bridge/diag-turn`，body `{"channel":"weixin","text":"..."}`：向桥接会话投递一条诊断消息，强制跑一轮（会消耗一次模型调用）。用于验证完整链路；没有模型凭据时会失败，属预期。
@@ -204,6 +207,7 @@ DSH 里的图片/文件是附件对象，不会自动变成 IM 文本；本 fork
 - **回复逐条转发**：一个 Turn 里每个带文本的 assistant 消息都会单独发一条 IM 消息（过程汇报 + 最终结果），长任务会产生多条消息。
 - **插入/排队语义**：运行中收到的消息以 steering 插入，在下一个步骤边界被消费；如果助手正好处在最后一步，消息会留到下一轮开头（不会丢失）；空闲时则正常开启新一轮。
 - **答题/审批桥限制**：仅微信通道；一次只能挂一个待答问题；答题窗口 5 分钟，超时回退到 GUI；审批在「从不询问」策略下不会触发。
+- **绑定会话的副作用**：通道绑到某个已有会话后，该会话的历史/权限/沙箱/preset 都沿用原会话；GUI 里的对话也会被中继到微信；多个通道绑同一会话时会同时中继。想恢复独立上下文，把 `sessionId` 清空即可（下次按 `<channel>` 建新会话）。
 - **媒体大小/配额**：图片/文件单条 ≤20MB；微信每个入站窗口约 10 条出站消息，超出会被服务端静默丢弃，需要用户再发消息重置窗口。
 - **工作目录固定在会话创建时**：`runtime.cwd` 只影响新建会话；已有 `omni-bridge-<channel>` 会话继续使用创建时记录的 cwd。
 - 飞书被动回复有时效（收到消息后需在平台限定时间内回复）。

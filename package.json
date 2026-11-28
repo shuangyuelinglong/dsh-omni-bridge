@@ -1,6 +1,6 @@
 {
   "name": "dsh-omni-bridge",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Multi-channel message bridge for DeepSeek Harness (DSH) 0.2.x: route WeChat (ClawBot/iLink), QQ, and Feishu (Lark) chat messages to a DSH agent and relay its replies back. 多通道桥接：微信 ClawBot / QQ / 飞书消息接入 DSH agent 并回传回复。本包是面向 DSH 0.2.2-rc.5 适配的社区 fork。",
   "license": "MIT",
   "repository": {
